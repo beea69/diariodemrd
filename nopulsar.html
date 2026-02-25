@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Mi Diario Rosa 2000s</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    body {
+      background: radial-gradient(circle at top, #fecdd3 0, #f9a8d4 30%, #f472b6 60%, #ec4899 100%);
+      font-family: system-ui, sans-serif;
+    }
+    .star-bg {
+      background-image:
+        radial-gradient(circle at 10% 20%, rgba(0,0,0,0.55) 2px, transparent 2px),
+        radial-gradient(circle at 80% 30%, rgba(0,0,0,0.55) 2px, transparent 2px),
+        radial-gradient(circle at 30% 80%, rgba(0,0,0,0.55) 2px, transparent 2px),
+        radial-gradient(circle at 60% 60%, rgba(0,0,0,0.55) 2px, transparent 2px),
+        radial-gradient(circle at 50% 10%, rgba(0,0,0,0.55) 2px, transparent 2px);
+      background-size: 120px 120px;
+    }
+    .notebook-page {
+      background-image: linear-gradient(#fecdd3 1px, transparent 1px);
+      background-size: 100% 28px;
+      background-position-y: 32px;
+      position: relative;
+      overflow: hidden;
+    }
+    .notebook-page::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 3.2rem;
+      width: 2px;
+      height: 100%;
+      background: rgba(248, 113, 113, 0.9);
+    }
+    .sticker {
+      position: absolute;
+      cursor: grab;
+      user-select: none;
+      font-size: 2rem;
+    }
+    #sticker-panel {
+      display: none;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex items-center justify-center p-4">
+
+  <!-- PANTALLA DE PIN (DECORATIVA) -->
+  <div id="pin-screen" class="fixed inset-0 z-50 flex items-center justify-center star-bg bg-pink-900/70">
+    <div class="bg-pink-50/95 rounded-3xl border border-pink-300 shadow-xl w-full max-w-sm p-6 text-center relative">
+      <h1 class="text-xl font-bold text-pink-900 mb-2">Diario Rosa 2000s</h1>
+      <p class="text-sm text-pink-800 mb-4">PIN por defecto: <b>0000</b></p>
+      <input id="pin-input" type="password" maxlength="4"
+             class="w-32 mx-auto text-center text-lg border border-pink-400 rounded-full px-3 py-1 bg-pink-100 text-pink-950 mb-3"
+             placeholder="••••" />
+      <button id="pin-btn"
+              class="px-4 py-1.5 text-xs rounded-full border border-black bg-black text-pink-100 font-semibold">
+        Entrar
+      </button>
+      <p class="text-[10px] text-pink-700 mt-2">El PIN es decorativo. Siempre podrás entrar.</p>
+    </div>
+  </div>
+
+  <!-- APP -->
+  <div id="app-root" class="w-full max-w-6xl h-[90vh] bg-pink-50/95 shadow-xl rounded-3xl border border-pink-300 overflow-hidden flex star-bg">
+
+    <!-- SIDEBAR -->
+    <aside class="w-72 bg-pink-100/95 border-r border-pink-300 flex flex-col">
+      <div class="px-4 py-3 border-b border-pink-300 bg-gradient-to-r from-pink-200 to-pink-100 flex justify-between">
+        <div>
+          <h1 class="text-xs font-semibold tracking-widest uppercase text-pink-950">Mi diario</h1>
+          <p id="entries-count" class="text-[11px] text-pink-900 mt-1">0 entradas</p>
+        </div>
+        <div class="text-2xl">★</div>
+      </div>
+
+      <div id="entries-list" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+
+      <div class="px-4 py-2 border-t border-pink-200 bg-pink-100 text-[11px]">
+        <span>Música LOFI</span>
+        <button id="music-toggle"
+                class="ml-2 px-2 py-0.5 text-[10px] rounded-full border border-black bg-black text-pink-100">
+          ▶️ Reproducir
+        </button>
+        <audio id="bg-music" loop src="https://live.hunter.fm/lofi_high"></audio>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="flex-1 flex flex-col bg-gradient-to-br from-pink-50 via-pink-100 to-pink-200">
+
+      <!-- TOP BAR -->
+      <header class="px-6 py-3 border-b border-pink-300 flex justify-between bg-pink-50/80">
+        <span id="today-label" class="text-xs text-pink-950"></span>
+
+        <div class="flex gap-2">
+          <button id="open-stickers"
+                  class="px-3 py-1 text-xs rounded-full border border-pink-700 bg-pink-200">
+            Stickers
+          </button>
+          <button id="export-pdf-btn"
+                  class="px-3 py-1 text-xs rounded-full border border-pink-700 bg-pink-200">
+            Exportar PDF
+          </button>
+          <button id="new-entry-btn"
+                  class="px-3 py-1 text-xs rounded-full border border-pink-500 bg-pink-100">
+            Nueva entrada
+          </button>
+          <button id="save-btn"
+                  class="px-4 py-1 text-xs rounded-full border border-black bg-black text-pink-100">
+            Guardar
+          </button>
+        </div>
+      </header>
+
+      <!-- PANEL DE STICKERS -->
+      <div id="sticker-panel" class="absolute top-20 right-4 bg-pink-200 border border-pink-500 rounded-xl p-4 shadow-xl z-40">
+        <h3 class="text-sm font-bold text-pink-900 mb-2">Elige un sticker</h3>
+        <div class="grid grid-cols-4 gap-2 text-3xl">
+          <span class="sticker-option cursor-pointer">💖</span>
+          <span class="sticker-option cursor-pointer">⭐</span>
+          <span class="sticker-option cursor-pointer">🎀</span>
+          <span class="sticker-option cursor-pointer">🦋</span>
+          <span class="sticker-option cursor-pointer">🌸</span>
+          <span class="sticker-option cursor-pointer">✨</span>
+          <span class="sticker-option cursor-pointer">🍓</span>
+          <span class="sticker-option cursor-pointer">💎</span>
+        </div>
+      </div>
+
+      <!-- PLACEHOLDER -->
+      <section id="placeholder" class="flex-1 flex flex-col items-center justify-center text-center px-6">
+        <h2 class="text-xl font-semibold text-pink-950 mb-2">Tu libreta rosa está en blanco</h2>
+        <p class="text-sm text-pink-900 max-w-md mb-3">
+          Pulsa <b>“Nueva entrada”</b> para empezar.
+        </p>
+      </section>
+
+      <!-- EDITOR -->
+      <section id="editor-shell" class="flex-1 flex flex-col px-6 py-4 hidden">
+        <input id="title-input"
+               class="w-full bg-transparent border-none outline-none text-xl font-semibold text-pink-950 mb-2"
+               type="text" placeholder="Título..." />
+
+        <input id="date-input" type="date"
+               class="w-40 mb-2 border border-pink-500 rounded-full px-2 py-1 bg-pink-50 text-pink-950" />
+
+        <div id="notebook-page" class="flex-1 notebook-page px-8 py-4 relative">
+          <textarea id="content-input"
+                    class="w-full h-full bg-transparent border-none outline-none text-sm leading-7 text-pink-950"
+                    placeholder="Escribe aquí..."></textarea>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+<script>
+  const STORAGE_KEY = "diario_rosa_entries";
+  let entries = [];
+  let currentEntryId = null;
+
+  const pinScreen = document.getElementById("pin-screen");
+  const pinBtn = document.getElementById("pin-btn");
+  const pinInput = document.getElementById("pin-input");
+
+  pinBtn.onclick = () => pinScreen.style.display = "none";
+  pinInput.onkeyup = e => { if (e.key === "Enter") pinScreen.style.display = "none"; };
+
+  const todayLabel = document.getElementById("today-label");
+  todayLabel.textContent = new Date().toLocaleDateString("es-ES", { weekday:"long", year:"numeric", month:"long", day:"numeric" });
+
+  const entriesList = document.getElementById("entries-list");
+  const placeholder = document.getElementById("placeholder");
+  const editorShell = document.getElementById("editor-shell");
+
+  const newEntryBtn = document.getElementById("new-entry-btn");
+  const saveBtn = document.getElementById("save-btn");
+  const exportPdfBtn = document.getElementById("export-pdf-btn");
+
+  const titleInput = document.getElementById("title-input");
+  const dateInput = document.getElementById("date-input");
+  const contentInput = document.getElementById("content-input");
+
+  const musicToggle = document.getElementById("music-toggle");
+  const bgMusic = document.getElementById("bg-music");
+
+  const stickerPanel = document.getElementById("sticker-panel");
+  const openStickers = document.getElementById("open-stickers");
+  const notebookPage = document.getElementById("notebook-page");
+
+  openStickers.onclick = () => {
+    stickerPanel.style.display = stickerPanel.style.display === "none" ? "block" : "none";
+  };
+
+  document.querySelectorAll(".sticker-option").forEach(el => {
+    el.onclick = () => {
+      const sticker = document.createElement("span");
+      sticker.className = "sticker";
+      sticker.textContent = el.textContent;
+      sticker.style.left = "50px";
+      sticker.style.top = "50px";
+      notebookPage.appendChild(sticker);
+      makeDraggable(sticker);
+    };
+  });
+
+  function makeDraggable(el) {
+    let offsetX, offsetY;
+
+    el.onmousedown = e => {
+      offsetX = e.offsetX;
+      offsetY = e.offsetY;
+      document.onmousemove = move;
+      document.onmouseup = stop;
+    };
+
+    function move(e) {
+      el.style.left = (e.pageX - notebookPage.offsetLeft - offsetX) + "px";
+      el.style.top = (e.pageY - notebookPage.offsetTop - offsetY) + "px";
+    }
+
+    function stop() {
+      document.onmousemove = null;
+      document.onmouseup = null;
+    }
+  }
+
+  musicToggle.onclick = () => {
+    if (bgMusic.paused) {
+      bgMusic.play();
+      musicToggle.textContent = "⏸️ Pausar";
+    } else {
+      bgMusic.pause();
+      musicToggle.textContent = "▶️ Reproducir";
+    }
+  };
+
+  function loadEntries() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    entries = raw ? JSON.parse(raw) : [];
+    renderEntries();
+  }
+
+  function renderEntries() {
+    entriesList.innerHTML = "";
+    entries.forEach(e => {
+      const btn = document.createElement("button");
+      btn.className = "w-full text-left px-3 py-2 rounded-xl border border-pink-400 bg-pink-100 hover:bg-pink-200 text-sm";
+      btn.innerHTML = `<b>${e.title}</b><br><span class="text-xs">${e.date}</span>`;
+      btn.onclick = () => openEntry(e.id);
+      entriesList.appendChild(btn);
+    });
+  }
+
+  function openEntry(id) {
+    const e = entries.find(x => x.id === id);
+    currentEntryId = id;
+    titleInput.value = e.title;
+    dateInput.value = e.date;
+    contentInput.value = e.content;
+
+    notebookPage.querySelectorAll(".sticker").forEach(s => s.remove());
+    (e.stickers || []).forEach(s => {
+      const el = document.createElement("span");
+      el.className = "sticker";
+      el.textContent = s.text;
+      el.style.left = s.x;
+      el.style.top = s.y;
+      notebookPage.appendChild(el);
+      makeDraggable(el);
+    });
+
+    placeholder.style.display = "none";
+    editorShell.style.display = "flex";
+  }
+
+  newEntryBtn.onclick = () => {
+    currentEntryId = null;
+    titleInput.value = "";
+    dateInput.valueAsDate = new Date();
+    contentInput.value = "";
+    notebookPage.querySelectorAll(".sticker").forEach(s => s.remove());
+    placeholder.style.display = "none";
+    editorShell.style.display = "flex";
+  };
+
+  saveBtn.onclick = () => {
+    const stickers = [...notebookPage.querySelectorAll(".sticker")].map(s => ({
+      text: s.textContent,
+      x: s.style.left,
+      y: s.style.top
+    }));
+
+    if (currentEntryId) {
+      const e = entries.find(x => x.id === currentEntryId);
+      e.title = titleInput.value;
+      e.date = dateInput.value;
+      e.content = contentInput.value;
+      e.stickers = stickers;
+    } else {
+      entries.push({
+        id: Date.now(),
+        title: titleInput.value,
+        date: dateInput.value,
+        content: contentInput.value,
+        stickers
+      });
+    }
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    renderEntries();
+    alert("Guardado");
+  };
+
+  exportPdfBtn.onclick = () => {
+    if (!currentEntryId) return alert("Abre una entrada primero");
+    const e = entries.find(x => x.id === currentEntryId);
+    const doc = new window.jspdf.jsPDF();
+    doc.text(e.title, 10, 10);
+    doc.text(e.date, 10, 20);
+    doc.text(e.content, 10, 30);
+    doc.save(e.title + ".pdf");
+  };
+
+  loadEntries();
+</script>
+
+</body>
+</html>
